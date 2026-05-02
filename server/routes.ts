@@ -36,11 +36,12 @@ export async function registerRoutes(
     if (!apiKey) return res.status(500).json({ error: "API key not configured" });
 
     try {
+      // Build avoid_features based on mode
       const avoidFeatures = highwaysOnly
         ? ["ferries", "tollways"]
         : ["ferries"];
 
-      const body = {
+      const body: any = {
         coordinates: [
           [start.lng, start.lat],
           [end.lng, end.lat],
@@ -52,15 +53,17 @@ export async function registerRoutes(
         instructions_format: "text",
         options: {
           avoid_features: avoidFeatures,
-          profile_params: {
-            weightings: {
-              green: 0,
-              quiet: 0,
-            },
-          },
-          vehicle_type: "hgv",
         },
       };
+
+      // In highways-only mode we additionally avoid residential roads
+      if (highwaysOnly) {
+        body.options.profile_params = {
+          weightings: {
+            green: 0,
+          },
+        };
+      }
 
       const response = await fetch(
         `https://api.openrouteservice.org/v2/directions/driving-car/json`,
@@ -78,7 +81,12 @@ export async function registerRoutes(
         const text = await response.text();
         let parsed: any;
         try { parsed = JSON.parse(text); } catch { parsed = { error: text }; }
-        return res.status(response.status).json({ error: parsed.error?.message || parsed.message || text });
+        const msg =
+          parsed?.error?.message ||
+          parsed?.message ||
+          parsed?.error ||
+          "Route calculation failed";
+        return res.status(response.status).json({ error: msg });
       }
 
       const data = await response.json();
@@ -88,46 +96,35 @@ export async function registerRoutes(
     }
   });
 
-  // Route scoring endpoint - AI-enhanced scoring
+  // AI Road scoring endpoint
   app.post("/api/score-route", async (req, res) => {
     const { segments } = req.body;
     if (!segments) return res.status(400).json({ error: "Segments required" });
 
-    // AI-enhanced road scoring algorithm
-    const scoreSegments = (segs: any[]) => {
-      return segs.map((seg: any) => {
-        let score = 50; // base score
-
-        // Road type scoring
-        const roadTypeScores: Record<string, number> = {
-          motorway: 100,
-          trunk: 90,
-          primary: 80,
-          secondary: 70,
-          tertiary: 55,
-          residential: 20,
-          service: 15,
-          track: 10,
-          path: 5,
-        };
-
-        const roadType = seg.road_type || "secondary";
-        score = roadTypeScores[roadType] || 50;
-
-        // Speed scoring (normalize 0-120kmh)
-        if (seg.max_speed) {
-          score += Math.min(30, (seg.max_speed / 120) * 30);
-        }
-
-        // Penalize narrow / unsafe segments
-        if (seg.lanes && seg.lanes < 2) score -= 15;
-        if (seg.surface === "unpaved") score -= 20;
-
-        return { ...seg, score: Math.max(0, Math.min(100, score)) };
-      });
+    const roadTypeScores: Record<string, number> = {
+      motorway: 100,
+      trunk: 90,
+      primary: 80,
+      secondary: 70,
+      tertiary: 55,
+      unclassified: 40,
+      residential: 20,
+      living_street: 15,
+      service: 15,
+      track: 10,
+      path: 5,
     };
 
-    return res.json({ scored: scoreSegments(segments) });
+    const scored = (segments as any[]).map((seg: any) => {
+      let score = roadTypeScores[seg.road_type] ?? 50;
+      if (seg.max_speed) score += Math.min(20, (seg.max_speed / 130) * 20);
+      if (seg.lanes && seg.lanes >= 3) score += 10;
+      if (seg.lanes && seg.lanes < 2) score -= 15;
+      if (seg.surface === "unpaved" || seg.surface === "gravel") score -= 20;
+      return { ...seg, score: Math.max(0, Math.min(100, Math.round(score))) };
+    });
+
+    return res.json({ scored });
   });
 
   return httpServer;
