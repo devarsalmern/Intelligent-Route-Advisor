@@ -34,24 +34,21 @@ export async function calculateRoute(
   }
 
   const data = await res.json();
-  const route = data.routes?.[0];
-  if (!route) throw new Error("No route found");
-
-  const steps = route.segments?.[0]?.steps || [];
+  if (!data.summary || !data.geometry) throw new Error("No route found");
 
   return {
     summary: {
-      distance: route.summary.distance,
-      duration: route.summary.duration,
+      distance: data.summary.distance,
+      duration: data.summary.duration,
     },
-    steps: steps.map((s: any) => ({
+    steps: (data.steps || []).map((s: any) => ({
       instruction: s.instruction,
       distance: s.distance,
       duration: s.duration,
       type: s.type,
       name: s.name,
     })),
-    geometry: route.geometry,
+    geometry: data.geometry,
     bbox: data.bbox,
   };
 }

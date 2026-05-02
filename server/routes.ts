@@ -51,6 +51,7 @@ export async function registerRoutes(
         language: "en",
         instructions: true,
         instructions_format: "text",
+        geometry_simplify: false,
         options: {
           avoid_features: avoidFeatures,
         },
@@ -66,7 +67,7 @@ export async function registerRoutes(
       }
 
       const response = await fetch(
-        `https://api.openrouteservice.org/v2/directions/driving-car/json`,
+        `https://api.openrouteservice.org/v2/directions/driving-car/geojson`,
         {
           method: "POST",
           headers: {
@@ -90,7 +91,17 @@ export async function registerRoutes(
       }
 
       const data = await response.json();
-      return res.json(data);
+      // Normalize GeoJSON response to a consistent shape
+      const feature = data.features?.[0];
+      if (!feature) return res.status(500).json({ error: "No route found" });
+      const props = feature.properties;
+      const steps = props.segments?.[0]?.steps || [];
+      return res.json({
+        summary: props.summary,
+        geometry: feature.geometry,
+        steps,
+        bbox: data.bbox,
+      });
     } catch (err: any) {
       return res.status(500).json({ error: err.message });
     }
