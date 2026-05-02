@@ -70,7 +70,7 @@ export default function NavigationOverlay({ route, userLocation, onStop }: Navig
   // Arrived screen
   if (arrived) {
     return (
-      <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-green-600/90 backdrop-blur-sm">
+      <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-green-600/90 backdrop-blur-sm">
         <div className="flex flex-col items-center gap-4 text-white px-8 text-center">
           <CheckCircle2 className="h-20 w-20" />
           <h2 className="text-3xl font-bold">You have arrived!</h2>
@@ -93,7 +93,7 @@ export default function NavigationOverlay({ route, userLocation, onStop }: Navig
   return (
     <>
       {/* ─── TOP INSTRUCTION CARD ─── */}
-      <div className="absolute top-0 inset-x-0 z-40 px-3 pt-3 flex flex-col gap-2 pointer-events-none">
+      <div className="fixed top-0 inset-x-0 z-[9999] px-3 pt-3 flex flex-col gap-2 pointer-events-none">
 
         {/* Main card */}
         <div className="pointer-events-auto rounded-2xl overflow-hidden shadow-2xl bg-primary text-primary-foreground">
@@ -160,7 +160,7 @@ export default function NavigationOverlay({ route, userLocation, onStop }: Navig
       </div>
 
       {/* ─── BOTTOM ETA BAR ─── */}
-      <div className="absolute bottom-0 inset-x-0 z-40 px-3 pb-3 pointer-events-none">
+      <div className="fixed bottom-0 inset-x-0 z-[9999] px-3 pb-3 pointer-events-none">
         <div className="pointer-events-auto bg-card/95 border border-border rounded-2xl shadow-2xl px-5 py-3.5 backdrop-blur-sm flex items-center gap-4">
 
           {/* ETA */}

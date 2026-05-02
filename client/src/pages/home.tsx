@@ -143,12 +143,10 @@ export default function Home() {
         </div>
       )}
 
-      {/* Map — flex-1 in normal mode, fixed full-screen in navigation mode */}
+      {/* Map — always flex-1 relative, fills whatever space remains after sidebar */}
       <div
         data-testid="map-area"
-        className={isNavigating
-          ? "fixed inset-0 z-40"
-          : "flex-1 relative overflow-hidden"}
+        className="flex-1 relative overflow-hidden"
       >
         {!leafletLoaded ? (
           <div className="w-full h-full flex items-center justify-center bg-muted">
@@ -181,15 +179,6 @@ export default function Home() {
           </div>
         )}
 
-        {/* Navigation overlay — inside the same map div */}
-        {isNavigating && routeResult && (
-          <NavigationOverlay
-            route={routeResult}
-            userLocation={userLocation}
-            onStop={handleStopNavigation}
-          />
-        )}
-
         <style>{`
           ${isDark ? `
             .leaflet-control-attribution { background: rgba(0,0,0,0.7) !important; color: #888 !important; }
@@ -201,6 +190,16 @@ export default function Home() {
           `}
         `}</style>
       </div>
+
+      {/* Navigation overlay — rendered at ROOT level, completely outside Leaflet's stacking context.
+          Uses position:fixed so it's always viewport-relative and above everything. */}
+      {isNavigating && routeResult && (
+        <NavigationOverlay
+          route={routeResult}
+          userLocation={userLocation}
+          onStop={handleStopNavigation}
+        />
+      )}
     </div>
   );
 }
