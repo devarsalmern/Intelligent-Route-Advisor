@@ -2,7 +2,7 @@ import type { LocationSuggestion } from "@shared/schema";
 
 export const VILNIUS_POPULAR_PLACES: LocationSuggestion[] = [
   { label: "Vilnius Old Town, Vilnius, Lithuania", lat: 54.6872, lng: 25.2797, country: "Lithuania", region: "Vilnius" },
-  { label: "Vilnius Airport (VNO), Vilnius, Lithuania", lat: 54.6341, lng: 25.2858, country: "Lithuania", region: "Vilnius" },
+  { label: "Vilnius Airport (VNO), Vilnius, Lithuania", lat: 54.6367, lng: 25.2792, country: "Lithuania", region: "Vilnius" },
   { label: "Gediminas Castle Tower, Vilnius, Lithuania", lat: 54.6869, lng: 25.2919, country: "Lithuania", region: "Vilnius" },
   { label: "Vilnius Railway Station, Vilnius, Lithuania", lat: 54.6698, lng: 25.2792, country: "Lithuania", region: "Vilnius" },
   { label: "Akropolis Shopping Centre, Vilnius, Lithuania", lat: 54.7205, lng: 25.2616, country: "Lithuania", region: "Vilnius" },

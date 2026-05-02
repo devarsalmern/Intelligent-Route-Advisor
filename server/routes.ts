@@ -52,6 +52,7 @@ export async function registerRoutes(
         instructions: true,
         instructions_format: "text",
         geometry_simplify: false,
+        radiuses: [2000, 2000],
         options: {
           avoid_features: avoidFeatures,
         },
