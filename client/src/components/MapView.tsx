@@ -23,6 +23,7 @@ export default function MapView({
   endCoord,
   routeResult,
   isDark,
+  isNavigating,
   onMapClick,
 }: MapViewProps) {
   const mapRef = useRef<any>(null);
@@ -261,6 +262,30 @@ export default function MapView({
       });
     }
   }, [userLocation]);
+
+  // Fix Leaflet gray tiles when container resizes (e.g. sidebar removed during navigation)
+  useEffect(() => {
+    if (!mapContainerRef.current) return;
+    const observer = new ResizeObserver(() => {
+      if (mapRef.current) {
+        // Small delay ensures the DOM has fully reflowed before invalidating
+        setTimeout(() => mapRef.current?.invalidateSize({ animate: false }), 50);
+      }
+    });
+    observer.observe(mapContainerRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  // Also explicitly invalidate when navigation state changes
+  useEffect(() => {
+    if (!mapRef.current) return;
+    setTimeout(() => mapRef.current?.invalidateSize({ animate: false }), 100);
+    if (isNavigating && routeResult?.geometry?.coordinates?.length) {
+      // Zoom to start of route when navigation begins
+      const [lng, lat] = routeResult.geometry.coordinates[0];
+      mapRef.current.setView([lat, lng], 16, { animate: true });
+    }
+  }, [isNavigating]);
 
   return (
     <>
