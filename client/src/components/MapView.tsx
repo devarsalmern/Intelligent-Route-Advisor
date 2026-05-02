@@ -263,27 +263,45 @@ export default function MapView({
     }
   }, [userLocation]);
 
-  // Fix Leaflet gray tiles when container resizes (e.g. sidebar removed during navigation)
+  // Fix Leaflet gray tiles: watch the parent container with ResizeObserver
+  // and fire invalidateSize immediately + at intervals to catch all reflow stages
   useEffect(() => {
     if (!mapContainerRef.current) return;
+    const invalidate = () => {
+      if (!mapRef.current) return;
+      mapRef.current.invalidateSize({ animate: false });
+    };
     const observer = new ResizeObserver(() => {
-      if (mapRef.current) {
-        // Small delay ensures the DOM has fully reflowed before invalidating
-        setTimeout(() => mapRef.current?.invalidateSize({ animate: false }), 50);
-      }
+      invalidate();
+      setTimeout(invalidate, 50);
+      setTimeout(invalidate, 150);
+      setTimeout(invalidate, 400);
     });
     observer.observe(mapContainerRef.current);
+    // Also watch the parent element (the flex container)
+    if (mapContainerRef.current.parentElement) {
+      observer.observe(mapContainerRef.current.parentElement);
+    }
     return () => observer.disconnect();
   }, []);
 
-  // Also explicitly invalidate when navigation state changes
+  // Invalidate aggressively when navigation state changes
   useEffect(() => {
     if (!mapRef.current) return;
-    setTimeout(() => mapRef.current?.invalidateSize({ animate: false }), 100);
+    const invalidate = () => mapRef.current?.invalidateSize({ animate: false });
+    invalidate();
+    setTimeout(invalidate, 50);
+    setTimeout(invalidate, 150);
+    setTimeout(invalidate, 350);
+    setTimeout(invalidate, 700);
+
     if (isNavigating && routeResult?.geometry?.coordinates?.length) {
-      // Zoom to start of route when navigation begins
-      const [lng, lat] = routeResult.geometry.coordinates[0];
-      mapRef.current.setView([lat, lng], 16, { animate: true });
+      setTimeout(() => {
+        if (!mapRef.current) return;
+        mapRef.current.invalidateSize({ animate: false });
+        const [lng, lat] = routeResult.geometry.coordinates[0];
+        mapRef.current.setView([lat, lng], 16, { animate: true });
+      }, 400);
     }
   }, [isNavigating]);
 

@@ -114,12 +114,9 @@ export default function Home() {
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background" data-testid="page-home">
 
-      {/* Sidebar — removed from DOM entirely during navigation */}
+      {/* Sidebar */}
       {!isNavigating && (
-        <div
-          className="w-80 flex-shrink-0 border-r border-sidebar-border h-full z-20 shadow-lg"
-          data-testid="sidebar-panel"
-        >
+        <div className="w-80 flex-shrink-0 border-r border-sidebar-border h-full z-10 shadow-lg" data-testid="sidebar-panel">
           <RoutePanel
             isDark={isDark}
             onToggleTheme={toggleTheme}
@@ -146,8 +143,13 @@ export default function Home() {
         </div>
       )}
 
-      {/* Map Area — full screen during navigation */}
-      <div className="flex-1 relative overflow-hidden" data-testid="map-area">
+      {/* Map — flex-1 in normal mode, fixed full-screen in navigation mode */}
+      <div
+        data-testid="map-area"
+        className={isNavigating
+          ? "fixed inset-0 z-40"
+          : "flex-1 relative overflow-hidden"}
+      >
         {!leafletLoaded ? (
           <div className="w-full h-full flex items-center justify-center bg-muted">
             <div className="flex flex-col items-center gap-3">
@@ -179,7 +181,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* Waze-style Navigation Overlay — only shown during navigation */}
+        {/* Navigation overlay — inside the same map div */}
         {isNavigating && routeResult && (
           <NavigationOverlay
             route={routeResult}
@@ -188,7 +190,6 @@ export default function Home() {
           />
         )}
 
-        {/* Leaflet dark-mode style patches */}
         <style>{`
           ${isDark ? `
             .leaflet-control-attribution { background: rgba(0,0,0,0.7) !important; color: #888 !important; }
