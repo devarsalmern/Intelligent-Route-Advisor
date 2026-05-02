@@ -13,6 +13,7 @@ interface MapViewProps {
   endCoord: Coordinate | null;
   routeResult: RouteResult | null;
   isDark: boolean;
+  isNavigating?: boolean;
   onMapClick?: (coord: Coordinate) => void;
 }
 

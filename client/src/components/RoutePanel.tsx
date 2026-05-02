@@ -19,6 +19,7 @@ import {
   ChevronUp,
   Zap,
   TrendingUp,
+  Play,
 } from "lucide-react";
 import type { Coordinate, LocationSuggestion, RouteResult } from "@shared/schema";
 import { formatDistance, formatDuration } from "@/lib/routing";
@@ -31,6 +32,7 @@ interface RoutePanelProps {
   onCalculateRoute: (start: Coordinate, end: Coordinate, highwaysOnly: boolean) => void;
   onGetLocation: () => void;
   onClearRoute: () => void;
+  onStartNavigation: () => void;
   routeResult: RouteResult | null;
   isLoading: boolean;
   error: string | null;
@@ -45,11 +47,11 @@ interface RoutePanelProps {
   onEndSelect: (loc: LocationSuggestion) => void;
   onStartClear: () => void;
   onEndClear: () => void;
+  isNavigating: boolean;
 }
 
 function RouteScore({ distance, duration }: { distance: number; duration: number }) {
-  // Calculate a speed-based efficiency score
-  const avgSpeedKmh = (distance / (duration / 3600));
+  const avgSpeedKmh = distance / (duration / 3600);
   const score = Math.min(100, Math.round((avgSpeedKmh / 110) * 100));
   const label = score >= 75 ? "Excellent" : score >= 50 ? "Good" : "Moderate";
   const color = score >= 75 ? "text-green-500" : score >= 50 ? "text-amber-500" : "text-orange-500";
@@ -65,15 +67,10 @@ function RouteScore({ distance, duration }: { distance: number; duration: number
         <span className={`text-xs font-bold ${color}`}>{label}</span>
       </div>
       <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-        <div
-          className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-          style={{ width: `${score}%` }}
-        />
+        <div className={`h-full rounded-full transition-all duration-700 ${barColor}`} style={{ width: `${score}%` }} />
       </div>
       <div className="flex justify-between">
-        <span className="text-xs text-muted-foreground">
-          ~{Math.round(avgSpeedKmh)} km/h avg
-        </span>
+        <span className="text-xs text-muted-foreground">~{Math.round(avgSpeedKmh)} km/h avg</span>
         <span className={`text-xs font-semibold ${color}`}>{score}/100</span>
       </div>
     </div>
@@ -86,6 +83,7 @@ export default function RoutePanel({
   onCalculateRoute,
   onGetLocation,
   onClearRoute,
+  onStartNavigation,
   routeResult,
   isLoading,
   error,
@@ -100,17 +98,15 @@ export default function RoutePanel({
   onEndSelect,
   onStartClear,
   onEndClear,
+  isNavigating,
 }: RoutePanelProps) {
   const [highwaysOnly, setHighwaysOnly] = useState(false);
-  const [showInstructions, setShowInstructions] = useState(true);
+  const [showInstructions, setShowInstructions] = useState(false);
 
   const canCalculate = !!(startCoord && endCoord && !isLoading);
 
   return (
-    <div
-      data-testid="route-panel"
-      className="flex flex-col h-full overflow-hidden bg-sidebar"
-    >
+    <div data-testid="route-panel" className="flex flex-col h-full overflow-hidden bg-sidebar">
       {/* Header */}
       <div className="px-4 py-3.5 border-b border-sidebar-border">
         <div className="flex items-center justify-between">
@@ -125,12 +121,7 @@ export default function RoutePanel({
               <p className="text-xs text-muted-foreground">AI-enhanced routing</p>
             </div>
           </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={onToggleTheme}
-            data-testid="button-toggle-theme"
-          >
+          <Button size="icon" variant="ghost" onClick={onToggleTheme} data-testid="button-toggle-theme">
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
         </div>
@@ -140,7 +131,7 @@ export default function RoutePanel({
       <div className="flex-1 overflow-y-auto">
         <div className="px-4 py-4 flex flex-col gap-3">
 
-          {/* Location inputs with visual connector */}
+          {/* Location inputs */}
           <div className="flex flex-col gap-0">
             <LocationInput
               data-testid="input-start"
@@ -151,9 +142,8 @@ export default function RoutePanel({
               onClear={onStartClear}
               icon={<div className="w-2.5 h-2.5 rounded-full bg-green-500 ring-2 ring-green-500/30" />}
             />
-            {/* Connector dots */}
             <div className="ml-[15px] flex flex-col gap-0.5 py-1">
-              {[0, 1, 2].map((i) => (
+              {[0,1,2].map((i) => (
                 <div key={i} className="w-px h-1.5 bg-border rounded-full mx-auto" />
               ))}
             </div>
@@ -170,8 +160,7 @@ export default function RoutePanel({
 
           {/* Use My Location */}
           <Button
-            variant="outline"
-            size="sm"
+            variant="outline" size="sm"
             onClick={onGetLocation}
             disabled={gettingLocation}
             data-testid="button-use-location"
@@ -186,24 +175,16 @@ export default function RoutePanel({
             <div className="flex items-center gap-2">
               <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
               <div>
-                <Label
-                  htmlFor="highways-toggle"
-                  className="text-xs font-semibold text-foreground cursor-pointer leading-tight"
-                >
+                <Label htmlFor="highways-toggle" className="text-xs font-semibold text-foreground cursor-pointer leading-tight">
                   Highways Only Mode
                 </Label>
                 <p className="text-xs text-muted-foreground">Prefer motorways &amp; primary roads</p>
               </div>
             </div>
-            <Switch
-              id="highways-toggle"
-              data-testid="toggle-highways-only"
-              checked={highwaysOnly}
-              onCheckedChange={setHighwaysOnly}
-            />
+            <Switch id="highways-toggle" data-testid="toggle-highways-only" checked={highwaysOnly} onCheckedChange={setHighwaysOnly} />
           </div>
 
-          {/* Action Buttons */}
+          {/* Buttons */}
           <div className="flex gap-2">
             <Button
               className="flex-1"
@@ -215,19 +196,13 @@ export default function RoutePanel({
               {isLoading ? "Calculating..." : "Get Route"}
             </Button>
             {(routeResult || error) && (
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={onClearRoute}
-                data-testid="button-clear-route"
-                title="Clear route"
-              >
+              <Button variant="outline" size="icon" onClick={onClearRoute} data-testid="button-clear-route" title="Clear route">
                 <RotateCcw className="h-3.5 w-3.5" />
               </Button>
             )}
           </div>
 
-          {/* Error State */}
+          {/* Error */}
           {error && (
             <Alert variant="destructive" data-testid="route-error">
               <AlertTriangle className="h-4 w-4" />
@@ -240,19 +215,25 @@ export default function RoutePanel({
             <>
               <Separator />
 
+              {/* START NAVIGATION BUTTON — Waze-style */}
+              <Button
+                size="lg"
+                className="w-full bg-green-600 text-white gap-2 font-bold shadow-md"
+                onClick={onStartNavigation}
+                data-testid="button-start-navigation"
+                disabled={isNavigating}
+              >
+                <Play className="h-4 w-4 fill-current" />
+                {isNavigating ? "Navigating..." : "Start Navigation"}
+              </Button>
+
               {/* Badges */}
               <div className="flex flex-wrap gap-1.5">
-                <Badge variant="default" className="text-xs gap-1">
-                  <Zap className="h-2.5 w-2.5" /> Fastest Route
-                </Badge>
-                {highwaysOnly && (
-                  <Badge variant="secondary" className="text-xs gap-1">
-                    Highways Only
-                  </Badge>
-                )}
+                <Badge variant="default" className="text-xs gap-1"><Zap className="h-2.5 w-2.5" /> Fastest Route</Badge>
+                {highwaysOnly && <Badge variant="secondary" className="text-xs gap-1">Highways Only</Badge>}
               </div>
 
-              {/* Stats Grid */}
+              {/* Stats */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-1 p-3 rounded-md bg-background border border-card-border">
                   <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -274,11 +255,8 @@ export default function RoutePanel({
                 </div>
               </div>
 
-              {/* AI Route Quality Score */}
-              <RouteScore
-                distance={routeResult.summary.distance}
-                duration={routeResult.summary.duration}
-              />
+              {/* AI Route Score */}
+              <RouteScore distance={routeResult.summary.distance} duration={routeResult.summary.duration} />
 
               {/* Turn-by-turn */}
               {routeResult.steps && routeResult.steps.length > 0 && (
@@ -296,12 +274,9 @@ export default function RoutePanel({
                     </div>
                     {showInstructions
                       ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
-                      : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                    }
+                      : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
                   </button>
-                  {showInstructions && (
-                    <RouteInstructions steps={routeResult.steps} />
-                  )}
+                  {showInstructions && <RouteInstructions steps={routeResult.steps} />}
                 </>
               )}
             </>

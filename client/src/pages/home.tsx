@@ -5,8 +5,8 @@ import { calculateRoute } from "@/lib/routing";
 import type { Coordinate, LocationSuggestion, RouteResult } from "@shared/schema";
 import RoutePanel from "@/components/RoutePanel";
 import MapView from "@/components/MapView";
+import NavigationOverlay from "@/components/NavigationOverlay";
 import { Loader2, ChevronLeft, ChevronRight, Navigation } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 export default function Home() {
   const { theme, toggleTheme } = useTheme();
@@ -26,29 +26,26 @@ export default function Home() {
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isNavigating, setIsNavigating] = useState(false);
 
-  // Load Leaflet CSS + JS dynamically
+  // Load Leaflet from CDN
   useEffect(() => {
     if ((window as any).L) { setLeafletLoaded(true); return; }
-
     const css = document.createElement("link");
     css.rel = "stylesheet";
     css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
     document.head.appendChild(css);
-
     const script = document.createElement("script");
     script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
     script.onload = () => setLeafletLoaded(true);
     document.head.appendChild(script);
   }, []);
 
-  // Auto-detect location on mount (silent)
+  // Auto-detect GPS on mount
   useEffect(() => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        },
+        (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
         () => {},
         { timeout: 6000 }
       );
@@ -57,11 +54,7 @@ export default function Home() {
 
   const handleGetLocation = useCallback(() => {
     if (!navigator.geolocation) {
-      toast({
-        title: "Not supported",
-        description: "Geolocation is not supported by your browser.",
-        variant: "destructive",
-      });
+      toast({ title: "Not supported", description: "Geolocation is not available.", variant: "destructive" });
       return;
     }
     setGettingLocation(true);
@@ -76,34 +69,28 @@ export default function Home() {
       },
       () => {
         setGettingLocation(false);
-        toast({
-          title: "Location error",
-          description: "Could not get your location. Please check permissions.",
-          variant: "destructive",
-        });
+        toast({ title: "Location error", description: "Could not access your location.", variant: "destructive" });
       },
       { timeout: 10000 }
     );
   }, [toast]);
 
-  const handleCalculateRoute = useCallback(
-    async (start: Coordinate, end: Coordinate, highwaysOnly: boolean) => {
-      setIsLoading(true);
-      setError(null);
-      setRouteResult(null);
-      try {
-        const result = await calculateRoute(start, end, highwaysOnly);
-        setRouteResult(result);
-      } catch (err: any) {
-        const msg = err.message || "Route calculation failed";
-        setError(msg);
-        toast({ title: "Routing failed", description: msg, variant: "destructive" });
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [toast]
-  );
+  const handleCalculateRoute = useCallback(async (start: Coordinate, end: Coordinate, highwaysOnly: boolean) => {
+    setIsLoading(true);
+    setError(null);
+    setRouteResult(null);
+    setIsNavigating(false);
+    try {
+      const result = await calculateRoute(start, end, highwaysOnly);
+      setRouteResult(result);
+    } catch (err: any) {
+      const msg = err.message || "Route calculation failed";
+      setError(msg);
+      toast({ title: "Routing failed", description: msg, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
 
   const handleClearRoute = useCallback(() => {
     setRouteResult(null);
@@ -112,32 +99,27 @@ export default function Home() {
     setEndLabel("");
     setStartCoord(null);
     setEndCoord(null);
+    setIsNavigating(false);
   }, []);
 
-  const handleStartSelect = useCallback((loc: LocationSuggestion) => {
-    setStartCoord({ lat: loc.lat, lng: loc.lng });
-    setStartLabel(loc.label);
-    setRouteResult(null);
-    setError(null);
-  }, []);
+  const handleStartNavigation = useCallback(() => {
+    if (!routeResult) return;
+    setIsNavigating(true);
+    // On mobile: collapse sidebar so the map takes full screen
+    setSidebarOpen(false);
+    toast({ title: "Navigation started", description: "Follow the blue route line." });
+  }, [routeResult, toast]);
 
-  const handleEndSelect = useCallback((loc: LocationSuggestion) => {
-    setEndCoord({ lat: loc.lat, lng: loc.lng });
-    setEndLabel(loc.label);
-    setRouteResult(null);
-    setError(null);
+  const handleStopNavigation = useCallback(() => {
+    setIsNavigating(false);
+    setSidebarOpen(true);
   }, []);
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background" data-testid="page-home">
       {/* Sidebar Panel */}
       <div
-        className={`
-          flex-shrink-0 border-r border-sidebar-border h-full z-20 shadow-lg
-          transition-all duration-300 ease-in-out
-          ${sidebarOpen ? "w-80" : "w-0"}
-          overflow-hidden
-        `}
+        className={`flex-shrink-0 border-r border-sidebar-border h-full z-20 shadow-lg transition-all duration-300 ease-in-out ${sidebarOpen && !isNavigating ? "w-80" : "w-0"} overflow-hidden`}
         data-testid="sidebar-panel"
       >
         <div className="w-80 h-full">
@@ -147,6 +129,7 @@ export default function Home() {
             onCalculateRoute={handleCalculateRoute}
             onGetLocation={handleGetLocation}
             onClearRoute={handleClearRoute}
+            onStartNavigation={handleStartNavigation}
             routeResult={routeResult}
             isLoading={isLoading}
             error={error}
@@ -157,37 +140,34 @@ export default function Home() {
             onEndLabelChange={setEndLabel}
             startCoord={startCoord}
             endCoord={endCoord}
-            onStartSelect={handleStartSelect}
-            onEndSelect={handleEndSelect}
+            onStartSelect={(loc) => { setStartCoord({ lat: loc.lat, lng: loc.lng }); setStartLabel(loc.label); setRouteResult(null); setError(null); }}
+            onEndSelect={(loc) => { setEndCoord({ lat: loc.lat, lng: loc.lng }); setEndLabel(loc.label); setRouteResult(null); setError(null); }}
             onStartClear={() => { setStartCoord(null); setRouteResult(null); setError(null); }}
             onEndClear={() => { setEndCoord(null); setRouteResult(null); setError(null); }}
+            isNavigating={isNavigating}
           />
         </div>
       </div>
 
       {/* Map Area */}
       <div className="flex-1 relative overflow-hidden" data-testid="map-area">
-        {/* Sidebar toggle button */}
-        <button
-          data-testid="button-toggle-sidebar"
-          onClick={() => setSidebarOpen((v) => !v)}
-          className={`
-            absolute top-4 z-30 bg-card border border-card-border rounded-md
-            shadow-md p-2 hover-elevate transition-all duration-300
-            ${sidebarOpen ? "left-3" : "left-3"}
-          `}
-          title={sidebarOpen ? "Hide panel" : "Show panel"}
-        >
-          {sidebarOpen ? (
-            <ChevronLeft className="h-4 w-4 text-foreground" />
-          ) : (
-            <ChevronRight className="h-4 w-4 text-foreground" />
-          )}
-        </button>
+        {/* Sidebar toggle (hidden during navigation) */}
+        {!isNavigating && (
+          <button
+            data-testid="button-toggle-sidebar"
+            onClick={() => setSidebarOpen((v) => !v)}
+            className="absolute top-4 left-3 z-30 bg-card border border-card-border rounded-md shadow-md p-2 hover-elevate"
+            title={sidebarOpen ? "Hide panel" : "Show panel"}
+          >
+            {sidebarOpen
+              ? <ChevronLeft className="h-4 w-4 text-foreground" />
+              : <ChevronRight className="h-4 w-4 text-foreground" />}
+          </button>
+        )}
 
-        {/* Compact header bar when sidebar is hidden */}
-        {!sidebarOpen && (
-          <div className="absolute top-4 left-12 z-30 flex items-center gap-2">
+        {/* Compact brand when sidebar hidden */}
+        {!sidebarOpen && !isNavigating && (
+          <div className="absolute top-4 left-12 z-30">
             <div className="bg-card border border-card-border rounded-md shadow-md px-3 py-2 flex items-center gap-2">
               <div className="w-5 h-5 rounded bg-primary flex items-center justify-center">
                 <Navigation className="h-3 w-3 text-primary-foreground" />
@@ -211,10 +191,11 @@ export default function Home() {
             endCoord={endCoord}
             routeResult={routeResult}
             isDark={isDark}
+            isNavigating={isNavigating}
           />
         )}
 
-        {/* Route loading overlay */}
+        {/* Route calculating overlay */}
         {isLoading && (
           <div className="absolute inset-0 bg-background/50 backdrop-blur-sm flex items-center justify-center z-20">
             <div className="bg-card border border-card-border rounded-md px-5 py-4 flex items-center gap-3 shadow-lg">
@@ -227,27 +208,25 @@ export default function Home() {
           </div>
         )}
 
-        {/* Dark mode attribution fix */}
+        {/* Waze-style Navigation Overlay */}
+        {isNavigating && routeResult && (
+          <NavigationOverlay
+            route={routeResult}
+            userLocation={userLocation}
+            onStop={handleStopNavigation}
+          />
+        )}
+
+        {/* Dark mode Leaflet style overrides */}
         <style>{`
-          ${isDark
-            ? `.leaflet-control-attribution {
-                background: rgba(0,0,0,0.7) !important;
-                color: #999 !important;
-              }
-              .leaflet-control-attribution a { color: #88b !important; }
-              .leaflet-bar a {
-                background-color: #1a1a1a !important;
-                color: #eee !important;
-                border-color: #333 !important;
-              }
-              .leaflet-bar a:hover {
-                background-color: #2a2a2a !important;
-              }`
-            : `.leaflet-bar a {
-                background-color: white !important;
-                color: #333 !important;
-              }`
-          }
+          ${isDark ? `
+            .leaflet-control-attribution { background: rgba(0,0,0,0.7) !important; color: #999 !important; }
+            .leaflet-control-attribution a { color: #88b !important; }
+            .leaflet-bar a { background-color: #1a1a1a !important; color: #eee !important; border-color: #333 !important; }
+            .leaflet-bar a:hover { background-color: #2a2a2a !important; }
+          ` : `
+            .leaflet-bar a { background-color: white !important; color: #333 !important; }
+          `}
         `}</style>
       </div>
     </div>
